@@ -77,12 +77,31 @@ function makeHarness(options = {}) {
     Array,
     JSON
   })
-  vm.runInContext(`${source.slice(start, end)}\n;globalThis.api = {
+  const pluginDefSource = source.slice(end).replace('export default', 'globalThis.pluginDef =')
+  vm.runInContext(`${source.slice(start, end)}\n${pluginDefSource}\n;globalThis.api = {
     rememberDecision, handleDecisionEvent, publishSessionInfo, liveFor,
     syncAppliedEffort, AdaptiveEffortChip, ScorerEvaluation, evaluationRows, setPopup: value => { showDesktopPopup = value },
     setStorage: value => { preferenceStorage = value },
     setRest: value => { rest = value }, getNotices: () => notices,
-    applyStatusSettings, getDebugLog: () => debugLog
+    applyStatusSettings, getDebugLog: () => debugLog,
+    pluginDef,
+    getResetState: () => ({
+      liveSubscriberCount: liveSubscribers.size,
+      liveRevision,
+      chipDisplayMode,
+      chipDisplayPreferenceRead,
+      showDesktopPopup,
+      debugMode
+    }),
+    setResetState: values => {
+      liveSubscribers.clear()
+      for (const listener of values.liveSubscribers || []) liveSubscribers.add(listener)
+      if ('liveRevision' in values) liveRevision = values.liveRevision
+      if ('chipDisplayMode' in values) chipDisplayMode = values.chipDisplayMode
+      if ('chipDisplayPreferenceRead' in values) chipDisplayPreferenceRead = values.chipDisplayPreferenceRead
+      if ('showDesktopPopup' in values) showDesktopPopup = values.showDesktopPopup
+      if ('debugMode' in values) debugMode = values.debugMode
+    }
   }`, context, { filename: 'desktop/plugin.js' })
   context.api.setPopup(emptyStatus.settings?.show_desktop_popup !== false)
 
@@ -705,4 +724,49 @@ test('debug on records a successful sync without changing its message', async ()
   assert.equal(h.calls.length, 1)
   assert.equal(h.api.liveFor('conn-1', 'work', 'session-1').syncReason, 'Selector synced for this chat.')
   assert.equal(h.api.getDebugLog().at(-1).code, 'synced')
+})
+
+test('dispose resets retained module state after flushing live subscribers', () => {
+  const h = makeHarness()
+  let dispose
+  const registerCtx = {
+    rest: () => new Promise(() => {}),
+    storage: null,
+    onEvent: () => {},
+    onDispose: callback => { dispose = callback },
+    register: () => {},
+    registerMany: () => {}
+  }
+  h.api.pluginDef.register(registerCtx)
+  assert.equal(typeof dispose, 'function', 'register must install a dispose callback')
+
+  let flushed = 0
+  h.api.setResetState({
+    liveSubscribers: [() => { flushed += 1 }, () => { flushed += 1 }],
+    liveRevision: 7,
+    chipDisplayMode: 'effort',
+    chipDisplayPreferenceRead: true,
+    showDesktopPopup: true,
+    debugMode: true
+  })
+  assert.deepEqual({ ...h.api.getResetState() }, {
+    liveSubscriberCount: 2,
+    liveRevision: 7,
+    chipDisplayMode: 'effort',
+    chipDisplayPreferenceRead: true,
+    showDesktopPopup: true,
+    debugMode: true
+  })
+
+  dispose()
+
+  assert.deepEqual({ ...h.api.getResetState() }, {
+    liveSubscriberCount: 0,
+    liveRevision: 0,
+    chipDisplayMode: 'transition',
+    chipDisplayPreferenceRead: false,
+    showDesktopPopup: false,
+    debugMode: false
+  })
+  assert.equal(flushed, 2, 'emitLiveChange flushes subscribers before the reset')
 })

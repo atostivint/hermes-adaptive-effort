@@ -1289,6 +1289,12 @@ export default {
       preferenceStorage = null
       debugLog.length = 0
       emitLiveChange()
+      liveSubscribers.clear()
+      liveRevision = 0
+      chipDisplayMode = 'transition'
+      chipDisplayPreferenceRead = false
+      showDesktopPopup = false
+      debugMode = false
     })
     ctx.register({
       id: 'chip',
