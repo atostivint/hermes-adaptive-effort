@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `route_trial.clear_session()` now drops the session's `_LAST` contiguity markers along with its trial state, so a later request in that session can no longer be compared against a stale previous request.
+
 ## [0.7.1] - 2026-11-26
 
 ### Fixed

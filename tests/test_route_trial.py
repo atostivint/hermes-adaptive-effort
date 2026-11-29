@@ -581,3 +581,30 @@ def test_ending_a_session_drops_its_trial_state(harness, monkeypatch):
     assert route_trial._SESSIONS and route_trial._PENDING
     middleware.on_session_finalize(session_id=SESSION)
     assert route_trial._SESSIONS == {} and route_trial._PENDING == {}
+
+
+def test_clear_session_drops_last_contiguity_marker(harness, monkeypatch):
+    """Clearing a session must drop its _LAST marker but leave another session's intact."""
+    route_trial.reset()
+    other = "OTHER-SESSION"
+    route_a = route_trial.route_key(ROUTE)
+    route_b = route_trial.route_key(CODEX)
+    # Seed SESSIONS/PENDING through the real entry point for both sessions.
+    route_trial.note_request(SESSION, ROUTE, "req-a", "medium", False)
+    route_trial.note_request(other, CODEX, "req-b", "medium", False)
+    # Seed the _LAST contiguity markers directly: route key -> (request id, sid).
+    route_trial._LAST[route_a] = ("req-a", SESSION)
+    route_trial._LAST[route_b] = ("req-b", other)
+    assert route_a in route_trial._LAST and route_b in route_trial._LAST
+    assert (SESSION, route_a) in route_trial._SESSIONS
+    assert (other, route_b) in route_trial._SESSIONS
+    assert "req-a" in route_trial._PENDING and "req-b" in route_trial._PENDING
+
+    route_trial.clear_session(SESSION)
+
+    assert route_a not in route_trial._LAST
+    assert route_trial._LAST[route_b] == ("req-b", other)
+    assert (SESSION, route_a) not in route_trial._SESSIONS
+    assert (other, route_b) in route_trial._SESSIONS
+    assert "req-a" not in route_trial._PENDING
+    assert "req-b" in route_trial._PENDING

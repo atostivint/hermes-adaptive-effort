@@ -100,6 +100,8 @@ def clear_session(session_id: Any) -> None:
             _SESSIONS.pop(key, None)
         for key in [key for key, item in _PENDING.items() if item.get("session") == sid]:
             _PENDING.pop(key, None)
+        for key in [key for key, (_request_id, stored_sid) in _LAST.items() if stored_sid == sid]:
+            _LAST.pop(key, None)
 
 
 def route_key(route: Tuple[str, str, str]) -> str:
