@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.7.2] - 2026-12-12
 
+### Added
+
+- A README compatibility section records that the network-free suite and lint were verified against a fresh Hermes v1.0.2 checkout (published 2026-12-11, tested commit `750c82d8c6ea29fe0d431cd71d4baef86692eb64`): 1755 tests passed with no skips and Ruff was clean on Windows with Python 3.12.10. This is a check of the plugin on that one revision, not a compatibility guarantee for other Hermes versions or platforms; no live scorer call, Desktop/TUI check or host change was involved.
+
 ### Fixed
 
 - The Desktop extension now resets its retained module state on `onDispose` (subscribers, revision counter, chip-display setting/preference, popup and debug flags), so re-registering in the same host process starts clean instead of inheriting stale state.
