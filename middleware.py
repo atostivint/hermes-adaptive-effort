@@ -1028,6 +1028,15 @@ def _settings() -> Dict[str, Any]:
         timeout_configured = 0.0
     timeout_effective = (timeout_configured if timeout_configured > 0
                          else _scorers.default_timeout_s(scorer_provider))
+    raw_openai_decision_endpoint = read_setting(
+        "openai_decision_endpoint", DEFAULTS["openai_decision_endpoint"])
+    if raw_openai_decision_endpoint is None or raw_openai_decision_endpoint == "":
+        openai_decision_endpoint = DEFAULTS["openai_decision_endpoint"]
+    else:
+        raw_endpoint_text = str(raw_openai_decision_endpoint)
+        # Keep whitespace-only values intact so build_client fails open with
+        # endpoint_invalid instead of silently substituting the default URL.
+        openai_decision_endpoint = raw_endpoint_text.strip() or raw_endpoint_text
 
     settings = {
         "mode": mode,
@@ -1054,10 +1063,7 @@ def _settings() -> Dict[str, Any]:
             "scorer_model", DEFAULTS["scorer_model"]) or "").strip(),
         "custom_endpoint": str(read_setting(
             "custom_endpoint", DEFAULTS["custom_endpoint"]) or "").strip(),
-        "openai_decision_endpoint": str(read_setting(
-            "openai_decision_endpoint", DEFAULTS["openai_decision_endpoint"])
-            or DEFAULTS["openai_decision_endpoint"]).strip()
-        or DEFAULTS["openai_decision_endpoint"],
+        "openai_decision_endpoint": openai_decision_endpoint,
         "scorer_gateway_endpoint": str(read_setting(
             "scorer_gateway_endpoint", DEFAULTS["scorer_gateway_endpoint"]) or "").strip(),
         "custom_api_format": str(read_setting(

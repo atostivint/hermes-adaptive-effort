@@ -343,6 +343,23 @@ def test_status_masks_bare_query_tokens_without_equals(monkeypatch):
         assert "Endpoint: https://host.example.test/v1?%5Bredacted%5D" in rendered
 
 
+def test_openai_specific_whitespace_survives_middleware_settings(monkeypatch):
+    configured = {
+        "scorer_provider": "openai_decision",
+        "openai_decision_endpoint": "   ",
+    }
+    monkeypatch.setattr(middleware, "_settings_provider",
+                        lambda key, default=None: configured.get(key, default))
+    settings = middleware._settings()
+    assert settings["openai_decision_endpoint"] == "   "
+    assert scorers.build_client(settings) == (None, "endpoint_invalid")
+
+    # Normal URLs with surrounding spaces are still trimmed as before.
+    configured["openai_decision_endpoint"] = "  https://gate.example.test/v1/decisions  "
+    assert middleware._settings()["openai_decision_endpoint"] == (
+        "https://gate.example.test/v1/decisions")
+
+
 def test_openai_specific_whitespace_does_not_fall_back_to_default():
     assert scorers.build_client(_configured(
         "openai_decision", scorer_gateway_endpoint="",
