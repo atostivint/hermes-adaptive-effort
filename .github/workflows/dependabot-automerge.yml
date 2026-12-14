@@ -21,7 +21,7 @@ jobs:
         uses: dependabot/fetch-metadata@v2
 
       - name: Enable auto-merge (squash) for patch/minor
-        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+        if: contains(fromJSON('["version-update:semver-patch","version-update:semver-minor"]'), steps.metadata.outputs.update-type)
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
@@ -40,7 +40,7 @@ jobs:
               exit 0
             fi
             echo "$output"
-            if printf '%s' "$output" | grep -qi 'already enabled'; then
+            if printf '%s' "$output" | grep -qiE 'already (enabled|set to (auto-merge|merge))'; then
               echo "Auto-merge deja arme pour PR #$PR_NUMBER ; succes."
               exit 0
             fi
