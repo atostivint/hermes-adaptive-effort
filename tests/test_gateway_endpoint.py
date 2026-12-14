@@ -298,3 +298,58 @@ def test_status_redacts_both_openai_specific_and_gateway_endpoints(monkeypatch):
     assert "secret-openai-value" not in combined
     assert "secret-gateway-value" not in combined
     assert "chosen-route" not in combined
+
+
+def test_valid_gateway_skips_ollama_provider_endpoint_validation():
+    request, _timeout, client = _post("ollama", GATEWAY, ollama_endpoint="not a url")
+    assert request.full_url == GATEWAY
+    assert client.endpoint == GATEWAY
+    assert scorers.build_client(_configured(
+        "ollama", scorer_gateway_endpoint="", ollama_endpoint="not a url")) == (
+        None, "endpoint_invalid")
+
+
+def test_valid_gateway_skips_other_provider_endpoint_validation():
+    request, _timeout, _client = _post(
+        "custom", GATEWAY, custom_endpoint="ftp://invalid.example.test/v1")
+    assert request.full_url == GATEWAY
+    request_openai, _timeout, _client = _post(
+        "openai_decision", GATEWAY, openai_decision_endpoint="   ")
+    assert request_openai.full_url == GATEWAY
+
+
+def test_status_masks_bare_query_tokens_without_equals(monkeypatch):
+    for key, configured in (
+        ("custom_endpoint", {
+            "scorer_provider": "custom",
+            "scorer_model": "local-rubric-4b",
+            "custom_endpoint": "https://host.example.test/v1?sk-secretbarevalue",
+            "custom_auth": "none",
+        }),
+        ("scorer_gateway_endpoint", {
+            "scorer_provider": "jev",
+            "scorer_gateway_endpoint": "https://host.example.test/v1?sk-secretbarevalue",
+        }),
+    ):
+        monkeypatch.setattr(middleware, "_settings_provider",
+                            lambda key, default=None, _c=configured: _c.get(key, default))
+        payload = json.loads(command.handle("status json"))
+        rendered = command.handle("status full")
+        assert payload["settings"][key] == "https://host.example.test/v1?%5Bredacted%5D"
+        assert payload["settings"]["endpoint_effective"] == (
+            "https://host.example.test/v1?%5Bredacted%5D")
+        combined = json.dumps(payload) + "\n" + rendered
+        assert "sk-secretbarevalue" not in combined
+        assert "Endpoint: https://host.example.test/v1?%5Bredacted%5D" in rendered
+
+
+def test_openai_specific_whitespace_does_not_fall_back_to_default():
+    assert scorers.build_client(_configured(
+        "openai_decision", scorer_gateway_endpoint="",
+        openai_decision_endpoint="   ")) == (None, "endpoint_invalid")
+    for empty in ("", None):
+        client, failure = scorers.build_client(_configured(
+            "openai_decision", scorer_gateway_endpoint="",
+            openai_decision_endpoint=empty))
+        assert failure is None
+        assert client.endpoint == openai_decision_client.DEFAULT_ENDPOINT

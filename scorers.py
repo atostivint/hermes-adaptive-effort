@@ -102,9 +102,14 @@ def build_client(settings: Dict[str, Any]) -> Tuple[Optional[Any], Optional[str]
     if provider == OPENAI_DECISION:
         try:
             openai_decision_client = __getattr__("openai_decision_client")
-            endpoint = gateway or str(settings.get("openai_decision_endpoint") or "").strip()
-            endpoint, failure = scorer_http.validate_endpoint(
-                endpoint or openai_decision_client.DEFAULT_ENDPOINT)
+            raw_endpoint = settings.get("openai_decision_endpoint")
+            if gateway:
+                endpoint = gateway
+            elif raw_endpoint is None or raw_endpoint == "":
+                endpoint = openai_decision_client.DEFAULT_ENDPOINT
+            else:
+                endpoint = str(raw_endpoint)
+            endpoint, failure = scorer_http.validate_endpoint(endpoint)
             if failure:
                 return None, "endpoint_invalid"
             return openai_decision_client.OpenAIDecisionClient(
@@ -145,7 +150,7 @@ def build_client(settings: Dict[str, Any]) -> Tuple[Optional[Any], Optional[str]
         if not model:
             return None, "model_missing"
         endpoint = str(settings.get("ollama_endpoint") or "").strip()
-        if not ollama_client.valid_endpoint(endpoint):
+        if not gateway and not ollama_client.valid_endpoint(endpoint):
             return None, "endpoint_invalid"
         try:
             return ollama_client.OllamaClient(
