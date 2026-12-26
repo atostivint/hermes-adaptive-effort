@@ -174,6 +174,9 @@ CODEX_MODELS = (
     "gpt-6.1-sol", "gpt-6.1-sol-900k",
     "gpt-6-astra", "gpt-6-astra-900k",
     "gpt-6.1-terra",
+    "gpt-6.2-sol", "gpt-6.2-sol-900k",
+    "gpt-6.2-astra", "gpt-6.2-astra-900k",
+    "gpt-6.3-astra", "gpt-6.3-astra-900k",
     "gpt-6-sol", "gpt-6-sol-900k",
     "gpt-6-luna", "gpt-6-luna-900k",
     "gpt-5.6-sol", "gpt-5.6-sol-900k",
@@ -187,9 +190,9 @@ SCORER_PROVIDERS = ["jev", "nace", "decisions", "cloudflare", "openrouter",
                     "custom-systemone"]
 
 
-def test_codex_routes_are_exactly_the_fifteen_listed_ids():
+def test_codex_routes_are_exactly_the_twenty_one_listed_ids():
     assert set(effort.CODEX_CHOICE_MODELS) == set(CODEX_MODELS)
-    assert len(effort.CODEX_CHOICE_MODELS) == 15
+    assert len(effort.CODEX_CHOICE_MODELS) == 21
     assert effort.CODEX_PROVIDER == "openai-codex"
 
 
@@ -239,6 +242,7 @@ def test_codex_vocabulary_requires_exact_provider_model_and_api_mode():
             provider, "gpt-6-luna", "codex_responses") == (), provider
     for model in (
             "gpt-6.1-terra-900k",  # does not exist
+            "gpt-6.2-luna", "gpt-6.3-sol",
             "gpt-6.1-sol-preview", "gpt-6.1-sol-1m", "gpt-6.1-sol-900k-2026",
             "gpt-6-luna-1m", "gpt-6-luna-preview", "gpt-6-astra-900",
             "gpt-6-daybreak-blue-latest", "gpt-daybreak-blue-latest-900k",
@@ -275,7 +279,7 @@ def test_codex_choice_list_is_the_only_thing_named_choices_change():
     middleware = import_plugin("middleware")
     route_trial = import_plugin("route_trial")
 
-    # Only ``gpt-6.1-sol`` was dynamic before and stays dynamic; the other fourteen keep a
+    # Only ``gpt-6.1-sol`` was dynamic before and stays dynamic; the other twenty keep a
     # retained decision (invariant 1), so naming their vocabulary changes no cache behaviour.
     for model in CODEX_MODELS:
         expected = model == "gpt-6.1-sol"
@@ -292,6 +296,69 @@ def test_codex_choice_list_is_the_only_thing_named_choices_change():
             "commandcode", COMMANDCODE_MODEL, api) is False, api
     assert not route_trial.eligible_route(
         ("commandcode", COMMANDCODE_MODEL, "chat_completions"), COMMANDCODE_CHOICES)
+
+
+GPT62_GPT63_MODELS = (
+    "gpt-6.2-sol", "gpt-6.2-sol-900k",
+    "gpt-6.2-astra", "gpt-6.2-astra-900k",
+    "gpt-6.3-astra", "gpt-6.3-astra-900k",
+)
+
+
+def test_gpt62_and_gpt63_codex_routes_are_registered_with_host_vocabulary():
+    from agent import reasoning_effort as host_effort
+    from agent.reasoning_effort import codex_supported_efforts
+
+    # Scope: all six exact IDs, nothing else, and none becomes default-dynamic.
+    for model in GPT62_GPT63_MODELS:
+        assert model in effort.CODEX_CHOICE_MODELS, model
+        levels = effort.route_choice_levels("openai-codex", model, "codex_responses")
+        expected = tuple(level for level in codex_supported_efforts(model)
+                         if level in effort.CHOICE_LEVELS)
+        assert levels == expected, model
+        assert levels, model
+        assert "none" not in levels, model
+    # Each -900k picker alias resolves exactly like its base id.
+    for base in ("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"):
+        assert effort.route_choice_levels(
+            "openai-codex", base, "codex_responses") == effort.route_choice_levels(
+            "openai-codex", base + "-900k", "codex_responses"), base
+    # Only assert the five-level Astra ladder when this host actually declares the family;
+    # older hosts (such as CI's pinned Hermes) fall back to the legacy ladder instead.
+    if getattr(host_effort, "GPT62_MODEL_IDS", None):
+        for model in ("gpt-6.2-sol", "gpt-6.2-sol-900k",
+                      "gpt-6.2-astra", "gpt-6.2-astra-900k"):
+            assert effort.route_choice_levels(
+                "openai-codex", model, "codex_responses") == CODEX_FIVE, model
+    if getattr(host_effort, "GPT63_ASTRA_MODEL_IDS", None):
+        for model in ("gpt-6.3-astra", "gpt-6.3-astra-900k"):
+            assert effort.route_choice_levels(
+                "openai-codex", model, "codex_responses") == CODEX_FIVE, model
+    # Unknown neighbours are not inferred from the family.
+    for model in ("gpt-6.2-luna", "gpt-6.3-sol"):
+        assert model not in effort.CODEX_CHOICE_MODELS, model
+        assert effort.route_choice_levels(
+            "openai-codex", model, "codex_responses") == (), model
+
+
+@pytest.mark.parametrize("model", ["gpt-6.2-sol", "gpt-6.3-astra"])
+def test_a_listed_gpt62_or_gpt63_codex_route_is_operator_dynamic_only(model):
+    middleware = import_plugin("middleware")
+    route = ("openai-codex", model, "codex_responses")
+    listed = {"adaptive_effort_routes": f"openai-codex/{model}"}
+
+    # Not listed: registered vocabulary but still pinned (never default-dynamic).
+    assert middleware._dynamic_effort_route(*route) is False
+    assert middleware._operator_dynamic_route({}, *route, None, None) is False
+    # Listed: operator opt-in grants dynamic status with the documented reason only.
+    assert middleware._operator_dynamic_route(listed, *route, None, None) is True
+    assert middleware._dynamic_effort_route(*route, settings=listed) is True
+    info = middleware._dynamic_info(
+        listed, *route, request=None, base_url=None, has_effort_field=True)
+    assert (info["dynamic"], info["dynamic_reason"]) == (True, "operator")
+    # The listing does not weakly match a different Codex model.
+    other = ("openai-codex", model + "-900k", "codex_responses")
+    assert middleware._operator_dynamic_route(listed, *other, None, None) is False
 
 
 def test_allow_none_gate_stays_closed_on_every_newly_registered_route():

@@ -383,7 +383,7 @@ Set `dynamic_trial: false` to restore the previous behaviour. Cost and cache eff
 
 ### Re-enable adaptive effort on a pinned route
 
-`adaptive_effort_routes` is empty by default, which keeps every pinned route pinned. It is the explicit opt-in that trades a prefix cache for adaptivity: list exact `provider/model` entries (comma-separated, trimmed, case-insensitive, no wildcard), for example `opencode-go/deepseek-v4.1-flash`.
+`adaptive_effort_routes` is empty by default, which keeps every pinned route pinned. It is the explicit opt-in that trades a prefix cache for adaptivity: list exact `provider/model` entries (comma-separated, trimmed, case-insensitive, no wildcard), for example `opencode-go/deepseek-v4.1-flash` or `openai-codex/gpt-6.2-sol` (the registered Codex GPT-6.2/GPT-6.3 IDs `gpt-6.2-sol`, `gpt-6.2-sol-900k`, `gpt-6.2-astra`, `gpt-6.2-astra-900k`, `gpt-6.3-astra` and `gpt-6.3-astra-900k` are not dynamic by default but can be listed by exact `provider/model`).
 
 The measurement behind the pin (2026-11-14) says the effort value partitions the prefix cache: the first request at a value the session has not used misses, then that value hits, so the prefix size only sets the size of that one replay. A listed route therefore becomes dynamic again — `auto` and `always` may change effort per turn — and reports `dynamic_reason: operator` in `/hae status`, the status JSON and the Desktop decision event.
 
