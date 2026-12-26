@@ -97,15 +97,21 @@ _OPEN_CODE_GO_PROVIDERS = frozenset({"opencode-go", "opencode_go", "go", "openco
 # The vocabulary itself always comes from the host's own per-model table
 # (``agent.reasoning_effort.codex_supported_efforts``): a hand-written list would drift from
 # the ladder Hermes actually sends, and the host already knows that ``none`` 400s on the
-# ``gpt-6.1-sol`` ladder while the GPT-5.6 one lists it. Only these fifteen IDs are
+# ``gpt-6.1-sol`` ladder while the GPT-5.6 one lists it. Only these twenty-one IDs are
 # registered; ``gpt-6.1-terra-900k`` does not exist, Daybreak stays out, and no neighbouring
 # or suffixed ID is ever inferred. Naming a vocabulary says nothing about cache behaviour:
-# only ``gpt-6.1-sol`` is a dynamic route, the other fourteen keep one retained decision.
+# only ``gpt-6.1-sol`` is a dynamic route by default, the other twenty keep one retained
+# decision unless the operator lists them in ``adaptive_effort_routes`` (issue #173/#249
+# adds the six GPT-6.2/GPT-6.3 IDs: ``gpt-6.2-sol``, ``gpt-6.2-sol-900k``,
+# ``gpt-6.2-astra``, ``gpt-6.2-astra-900k``, ``gpt-6.3-astra``, ``gpt-6.3-astra-900k``).
 CODEX_PROVIDER = "openai-codex"
 CODEX_CHOICE_MODELS = frozenset({
     "gpt-6.1-sol", "gpt-6.1-sol-900k",
     "gpt-6-astra", "gpt-6-astra-900k",
     "gpt-6.1-terra",
+    "gpt-6.2-sol", "gpt-6.2-sol-900k",
+    "gpt-6.2-astra", "gpt-6.2-astra-900k",
+    "gpt-6.3-astra", "gpt-6.3-astra-900k",
     "gpt-6-sol", "gpt-6-sol-900k",
     "gpt-6-luna", "gpt-6-luna-900k",
     "gpt-5.6-sol", "gpt-5.6-sol-900k",
